@@ -31,7 +31,7 @@
 
   <h2>よくある誤解</h2>
   <div class="card">
-    <p><strong>「20万円以下なら何もしなくていい」は間違い</strong><br>20万円ルールで不要になるのは「所得税の確定申告」だけです。住民税の申告は、お住まいの市区町村に別途必要です。</p>
+    <p><strong>「20万円以下なら何もしなくていい」は間違い</strong><br>20万円ルールで不要になるのは「所得税の確定申告」だけです。住民税の申告は、原則としてお住まいの市区町村に別途必要です。</p>
     <p><strong>20万円は「売上」ではなく「所得」</strong><br>所得＝売上−経費です。売上30万円でも経費が15万円なら所得は15万円です。</p>
     <p><strong>フリマで私物を売ったお金</strong><br>自分が使っていた服や本など、生活用品を売ったお金は原則として課税されません（1点30万円を超える貴金属などは別）。転売目的で仕入れた物は副業の売上になります。</p>
   </div>
@@ -44,40 +44,46 @@
   const $ = (id) => document.getElementById(id);
   const R = window.RULES;
   function kyuyoShotoku(salary) {
-    // 低〜中収入帯の目安。給与所得控除の最低額（74万円）のみ考慮
-    return Math.max(0, salary - R.kyuyoShotokuKojoMin);
+    return Math.max(0, salary - kyuyoKojo(salary));
   }
   function update() {
     const hasKyuyo = document.querySelector("input[name=kyuyo]:checked").value === "yes";
     $("kyuyoBox").style.display = hasKyuyo ? "" : "none";
-    const salary = hasKyuyo ? Number($("salary").value) || 0 : 0;
-    const sales = Number($("sales").value) || 0;
+    const salary = hasKyuyo ? Number($("salary").value) : 0;
+    const sales = Number($("sales").value);
     const cost = Number($("cost").value) || 0;
-    if (!$("sales").value) {
-      $("result").innerHTML = '<p class="hint">副業の売上を入れると判定が表示されます。</p>';
+    if (!$("sales").value || (hasKyuyo && !$("salary").value)) {
+      $("result").innerHTML = `<p class="hint">${hasKyuyo ? "給料の年収と" : ""}副業の売上を入れると判定が表示されます。</p>`;
+      return;
+    }
+    if (salary < 0 || sales < 0 || cost < 0) {
+      $("result").innerHTML = '<p class="hint">0以上の金額を入れてください。</p>';
       return;
     }
     const fukuShotoku = Math.max(0, sales - cost);
     const total = kyuyoShotoku(salary) + fukuShotoku;
     let verdict, cls, reason;
-    if (hasKyuyo) {
+    if (hasKyuyo && salary > 20000000) {
+      verdict = "確定申告が必要です"; cls = "bad";
+      reason = "給料が2,000万円を超える人は、副業の有無にかかわらず確定申告が必要です。";
+    } else if (hasKyuyo) {
       if (fukuShotoku <= R.fukugyo20) {
         verdict = "所得税の確定申告は原則いりません"; cls = "ok";
-        reason = `副業の所得が${yen(fukuShotoku)}で、20万円以下だからです。ただし<strong>住民税の申告は必要</strong>です（所得が0円の場合を除く）。`;
+        reason = `副業の所得が${yen(fukuShotoku)}で、20万円以下だからです。ただし<strong>住民税の申告は原則必要</strong>です（必要かどうかは市区町村によって扱いが違うので、お住まいの役所で確認を）。医療費控除などで確定申告をする場合は、20万円以下の副業所得も含めて申告します。`;
       } else if (total <= R.kisoKojoLow) {
         verdict = "所得税はかからない見込みです"; cls = "warn";
         reason = `副業の所得は20万円を超えていますが、給料と合わせた所得（約${yen(total)}）が基礎控除の${man(R.kisoKojoLow)}以下なので、所得税はかからない見込みです。給料から税金が引かれている場合は、確定申告すると戻ってくる可能性があります。住民税の申告は必要です。`;
       } else {
-        verdict = "確定申告が必要です"; cls = "bad";
-        reason = `副業の所得が${yen(fukuShotoku)}で20万円を超えていて、合計の所得も約${yen(total)}あるためです。翌年2月16日〜3月15日ごろに確定申告をします。`;
+        verdict = "確定申告が必要な可能性が高いです"; cls = "bad";
+        reason = `副業の所得が${yen(fukuShotoku)}で20万円を超えていて、合計の所得も約${yen(total)}あるためです。翌年2月16日〜3月15日ごろに確定申告をします。社会保険料控除などほかの控除が大きい人は、税金がかからず不要になる場合もあります。`;
       }
     } else {
       if (fukuShotoku <= R.kisoKojoLow) {
         verdict = "所得税の確定申告は原則いりません"; cls = "ok";
-        reason = `副業の所得が${yen(fukuShotoku)}で、基礎控除の${man(R.kisoKojoLow)}以下なので所得税はかからない見込みです。ただし所得がある場合は<strong>住民税の申告</strong>が必要になることがあります。報酬から源泉徴収（10.21%）されている場合は、確定申告で戻ってくる可能性があります。`;
+        reason = `副業の所得が${yen(fukuShotoku)}で、基礎控除の${man(R.kisoKojoLow)}以下なので所得税はかからない見込みです。ただし所得がある場合は<strong>住民税の申告</strong>が必要になることがあります（市区町村によって扱いが違います）。報酬から源泉徴収（10.21%）されている場合は、確定申告で戻ってくる可能性があります。`;
       } else {
-        verdict = "確定申告が必要です"; cls = "bad";
-        reason = `副業の所得が${yen(fukuShotoku)}で、基礎控除の${man(R.kisoKojoLow)}を超えているためです。`;
+        verdict = "確定申告が必要な可能性が高いです"; cls = "bad";
+        reason = `副業の所得が${yen(fukuShotoku)}で、基礎控除の${man(R.kisoKojoLow)}を超えているためです。国民健康保険料・国民年金などを自分で払っている人は、その分の控除でかからなくなる場合もあります。`;
       }
     }
     $("result").innerHTML = `
@@ -88,6 +94,7 @@
         <tr><td>副業の所得（売上−経費）</td><td>${yen(fukuShotoku)}</td></tr>
         <tr><td>合計の所得（目安）</td><td>${yen(total)}</td></tr>
       </table>
+      ${sales - cost < 0 ? '<p class="hint">副業が赤字の場合、所得の種類（事業所得など）によっては給料と相殺できることがあります。ここでは0円として計算しています。</p>' : ""}
       ${hasKyuyo && fukuShotoku > 0 ? '<p class="hint">学生で親の扶養に入っている人は、副業の所得も扶養の判定（合計所得62万円以下など）に含まれます。「年収の壁チェッカー」も確認してください。</p>' : ""}`;
   }
   ["salary", "sales", "cost"].forEach((id) => $(id).addEventListener("input", update));

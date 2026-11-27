@@ -20,7 +20,8 @@ window.RULES = {
   tokuteiShinzokuEnd: 1970000,
 
   // 住民税がかかり始める目安（自治体で異なる）
-  residentTaxFrom: 1100000,
+  // 2026年の収入 → 2027年度（令和9年度）住民税。自治体確認例：112万円〜119万円
+  residentTaxFrom: 1120000,
   residentTaxTo: 1190000,
 
   // 社会保険の扶養（年間の見込み収入）
@@ -38,6 +39,16 @@ window.RULES = {
     { name: "財務省 令和8年度税制改正の大綱", url: "https://www.mof.go.jp/tax_policy/tax_reform/outline/fy2026/08taikou_01.htm" },
     { name: "日本年金機構（社会保険の扶養）", url: "https://www.nenkin.go.jp/" },
   ],
+};
+
+// 給与所得控除（2026年分の目安）。最低74万円、以降は従来の算式
+window.kyuyoKojo = function (salary) {
+  let k;
+  if (salary <= 3600000) k = salary * 0.3 + 80000;
+  else if (salary <= 6600000) k = salary * 0.2 + 440000;
+  else if (salary <= 8500000) k = salary * 0.1 + 1100000;
+  else k = 1950000;
+  return Math.min(salary, Math.max(window.RULES.kyuyoShotokuKojoMin, k));
 };
 
 window.yen = (n) => Math.round(n).toLocaleString("ja-JP") + "円";

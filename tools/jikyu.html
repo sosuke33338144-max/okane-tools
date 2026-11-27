@@ -19,6 +19,8 @@
     <input type="number" id="hours" inputmode="decimal" value="15" min="0" step="0.5">
     <label for="weeks">1年で働く週数<span class="hint">　休みを除いた週数。目安は48〜50週</span></label>
     <input type="number" id="weeks" inputmode="numeric" value="50" min="1" max="52" step="1">
+    <label for="commute">交通費（月あたり）<span class="hint">　なければ0。健康保険の扶養の判定に使います</span></label>
+    <input type="number" id="commute" inputmode="numeric" value="0" min="0" step="100">
     <label>12月31日時点の年齢</label>
     <div class="radio-row">
       <label><input type="radio" name="age" value="u19">16〜18歳</label>
@@ -31,7 +33,7 @@
   <h2>壁ごとの上限時間</h2>
   <div class="card" id="limits"></div>
 
-  <p class="note">※交通費・深夜手当・残業代は含めていません。手当がある人は、そのぶん早く壁に届きます。社会保険の扶養は「年間の見込み収入」で判定されるため、月の収入が多い月が続くと年の途中でも外れることがあります。</p>
+  <p class="note">※深夜手当・残業代・ボーナスは含めていません。手当がある人は、そのぶん早く壁に届きます。社会保険の扶養は「年間の見込み収入」で判定されるため、月の収入が多い月が続くと年の途中でも外れることがあります。</p>
 </main>
 <script src="../js/rules.js"></script>
 <script src="../js/walls.js"></script>
@@ -42,28 +44,30 @@
     const wage = Number($("wage").value);
     const hours = Number($("hours").value);
     const weeks = Number($("weeks").value);
+    const commuteM = Number($("commute").value) || 0;
     const age = document.querySelector('input[name=age]:checked').value;
-    if (!(wage > 0) || !(hours >= 0) || !(weeks > 0)) {
-      $("result").innerHTML = '<p class="hint">時給・時間・週数を入れてください。</p>';
+    if (!(wage > 0) || !$("hours").value || !(hours >= 0) || !(weeks > 0) || weeks > 52 || commuteM < 0) {
+      $("result").innerHTML = '<p class="hint">時給・1週間の時間・週数（1〜52）を正しく入れてください。</p>';
       $("limits").innerHTML = "";
       return;
     }
     const income = wage * hours * weeks;
-    const list = evaluateWalls(income, age);
+    const commute = commuteM * 12;
+    const list = evaluateWalls(income, age, commute);
     $("result").innerHTML = `<p>年収の見込み <span class="big">${yen(income)}</span><br>月あたり 約${yen(income / 12)}（週${hours}時間×${weeks}週）</p><div id="walls"></div>`;
     renderWalls($("walls"), list);
 
     $("limits").innerHTML = `<table><tr><th>壁</th><th>週あたり</th><th>月あたり</th></tr>${list
       .map((w) => {
-        // 社会保険は「未満」なので1円引く。住民税は幅の下限で計算
-        const cap = w.amount - (w.title.includes("社会保険") ? 1 : 0);
-        const perWeek = cap / wage / weeks;
-        const perMonth = (perWeek * weeks) / 12;
-        return `<tr><td>${w.label}<br><span class="hint">${w.title}</span></td><td>${perWeek.toFixed(1)}時間</td><td>${perMonth.toFixed(1)}時間</td></tr>`;
+        // 上限を超えないよう、0.1時間単位で切り捨てる。住民税は幅の下限で計算
+        const cap = Math.max(0, w.cap);
+        const perWeek = Math.floor((cap / wage / weeks) * 10) / 10;
+        const perMonth = Math.floor((cap / wage / 12) * 10) / 10;
+        return `<tr><td>${w.label}<br><span class="hint">${w.title}</span></td><td>${perWeek.toFixed(1)}時間まで</td><td>${perMonth.toFixed(1)}時間まで</td></tr>`;
       })
       .join("")}</table>`;
   }
-  ["wage", "hours", "weeks"].forEach((id) => $(id).addEventListener("input", update));
+  ["wage", "hours", "weeks", "commute"].forEach((id) => $(id).addEventListener("input", update));
   document.querySelectorAll("input[name=age]").forEach((r) => r.addEventListener("change", update));
   update();
 </script>

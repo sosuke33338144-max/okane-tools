@@ -15,6 +15,8 @@
   <div class="card">
     <label for="income">今年のバイト代の合計（見込み）<span class="hint">　交通費を除いた額・税金が引かれる前の額</span></label>
     <input type="number" id="income" inputmode="numeric" placeholder="例：1200000" min="0" step="10000">
+    <label for="commute">交通費（通勤手当）の年間合計<span class="hint">　なければ空欄でOK。健康保険の扶養の判定だけに使います</span></label>
+    <input type="number" id="commute" inputmode="numeric" placeholder="例：30000" min="0" step="1000">
     <label>12月31日時点の年齢</label>
     <div class="radio-row">
       <label><input type="radio" name="age" value="u19">16〜18歳</label>
@@ -28,20 +30,21 @@
   <div class="card">
     <table>
       <tr><th>年収</th><th>何が起きる？</th></tr>
-      <tr><td>約110万〜119万円</td><td>本人に住民税がかかり始める（自治体による）</td></tr>
-      <tr><td>136万円</td><td>親の扶養控除の基準（19〜22歳は特定親族特別控除に切り替わり）</td></tr>
-      <tr><td>130万円／150万円</td><td>親の社会保険の扶養から外れる（150万円は19〜22歳）</td></tr>
-      <tr><td>159万円</td><td>19〜22歳：親の控除が減り始める</td></tr>
-      <tr><td>178万円</td><td>本人に所得税がかかり始める</td></tr>
-      <tr><td>197万円</td><td>19〜22歳：親の控除がゼロになる</td></tr>
+      <tr><td>約112万〜119万円</td><td>本人に住民税がかかり始める（自治体による）</td></tr>
+      <tr><td>136万円</td><td>超えると親の扶養控除の基準から外れる（19〜22歳は特定親族特別控除に切り替わり）</td></tr>
+      <tr><td>130万円／150万円</td><td>この金額以上で親の健康保険の扶養から外れる（交通費込み。150万円は19〜22歳）</td></tr>
+      <tr><td>159万円</td><td>19〜22歳：超えると親の控除が減り始める</td></tr>
+      <tr><td>178万円</td><td>超えると本人に所得税がかかり始める</td></tr>
+      <tr><td>197万円</td><td>19〜22歳：超えると親の控除がゼロになる</td></tr>
     </table>
   </div>
 
   <h2>よくある質問</h2>
   <div class="card">
-    <p><strong>Q. 103万円の壁はもうないの？</strong><br>2025年分から制度が変わり、2026年分では親の扶養の基準は136万円、本人の所得税は178万円からになりました。</p>
+    <p><strong>Q. 103万円の壁はもうないの？</strong><br>2025年分から制度が変わり、2026年分では親の扶養の基準は136万円、本人の所得税は178万円以下ならかからない目安になりました。</p>
     <p><strong>Q. 一番気をつけるべき壁は？</strong><br>社会保険の扶養（19〜22歳は150万円、それ以外は130万円）です。超えると自分で健康保険・年金に入る必要があり、手取りが大きく減ることがあります。</p>
-    <p><strong>Q. 交通費は含める？</strong><br>税金の計算では通勤手当（非課税分）は含めません。ただし社会保険の扶養の判定では交通費も含めることが多いので注意してください。</p>
+    <p><strong>Q. 交通費は含める？</strong><br>税金の計算では通勤手当（非課税分）は含めません。一方、健康保険の扶養の判定では交通費も含めます。このツールでは別の欄に入れてください。</p>
+    <p><strong>Q. 扶養を外れたら国民年金も払うの？</strong><br>国民年金は健康保険の扶養とは別の制度で、学生も20歳になると加入します（学生納付特例で支払いを先送りできます）。</p>
   </div>
 
   <p class="note">※給与（バイト代）以外の収入がない人を前提とした目安です。親の税金への影響額は親の収入によって変わります。</p>
@@ -52,20 +55,28 @@
 <script>
   const incomeEl = document.getElementById("income");
   const resultEl = document.getElementById("result");
+  const commuteEl = document.getElementById("commute");
   function update() {
     const income = Number(incomeEl.value);
+    const commute = Math.max(0, Number(commuteEl.value) || 0);
     const age = document.querySelector('input[name=age]:checked').value;
-    if (!incomeEl.value || income < 0 || !Number.isFinite(income)) {
+    if (!incomeEl.value || !Number.isFinite(income)) {
       resultEl.innerHTML = '<p class="hint">年収を入れると判定が表示されます。</p>';
       return;
     }
-    const list = evaluateWalls(income, age);
-    const next = list.find((w) => w.status === "ok");
+    if (income < 0 || Number(commuteEl.value) < 0) {
+      resultEl.innerHTML = '<p class="hint">0以上の金額を入れてください。</p>';
+      return;
+    }
+    const list = evaluateWalls(income, age, commute);
+    const next = list.filter((w) => w.status === "ok").sort((a, b) => a.cap - b.cap)[0];
     const crossed = list.filter((w) => w.status !== "ok").length;
     let head = `<p>年収 <span class="big">${yen(income)}</span></p>`;
     if (next) {
-      const limit = next.amount - (next.title.includes("社会保険") ? 1 : 0);
-      head += `<p>次の壁まで <strong>あと${yen(Math.max(0, limit - income))}</strong>（${next.label}：${next.title}）</p>`;
+      const room = next.cap - income;
+      head += room > 0
+        ? `<p>次の壁まで <strong>あと${yen(room)}</strong> 稼げます（${next.label}：${next.title}）</p>`
+        : `<p>ちょうど次の壁の上限です。これ以上稼ぐと超えます（${next.label}：${next.title}）</p>`;
     } else {
       head += `<p>すべての壁を超えています。</p>`;
     }
@@ -74,6 +85,7 @@
     renderWalls(document.getElementById("walls"), list);
   }
   incomeEl.addEventListener("input", update);
+  commuteEl.addEventListener("input", update);
   document.querySelectorAll("input[name=age]").forEach((r) => r.addEventListener("change", update));
   update();
 </script>

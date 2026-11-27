@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【2026年版】時給から年収・月何時間まで働けるか計算｜扶養内シミュレーター</title>
+<meta name="description" content="時給と週の勤務時間から年収を計算し、扶養や年収の壁を超えないために月何時間まで働けるかが分かるシミュレーター。2026年（令和8年）の制度に対応。">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-root="..">
+<main>
+  <h1>扶養内で月何時間働ける？時給シミュレーター</h1>
+  <p class="lead">時給と勤務時間から年収を計算して、「年収の壁」を超えないための上限時間を出します。</p>
+
+  <div class="card">
+    <label for="wage">時給（円）</label>
+    <input type="number" id="wage" inputmode="numeric" value="1200" min="0" step="10">
+    <label for="hours">1週間に働く時間<span class="hint">　例：1日4時間×週3日なら12</span></label>
+    <input type="number" id="hours" inputmode="decimal" value="15" min="0" step="0.5">
+    <label for="weeks">1年で働く週数<span class="hint">　休みを除いた週数。目安は48〜50週</span></label>
+    <input type="number" id="weeks" inputmode="numeric" value="50" min="1" max="52" step="1">
+    <label>12月31日時点の年齢</label>
+    <div class="radio-row">
+      <label><input type="radio" name="age" value="u19">16〜18歳</label>
+      <label><input type="radio" name="age" value="19to22" checked>19〜22歳</label>
+      <label><input type="radio" name="age" value="23p">23歳以上</label>
+    </div>
+    <div class="result" id="result"></div>
+  </div>
+
+  <h2>壁ごとの上限時間</h2>
+  <div class="card" id="limits"></div>
+
+  <p class="note">※交通費・深夜手当・残業代は含めていません。手当がある人は、そのぶん早く壁に届きます。社会保険の扶養は「年間の見込み収入」で判定されるため、月の収入が多い月が続くと年の途中でも外れることがあります。</p>
+</main>
+<script src="../js/rules.js"></script>
+<script src="../js/walls.js"></script>
+<script src="../js/layout.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  function update() {
+    const wage = Number($("wage").value);
+    const hours = Number($("hours").value);
+    const weeks = Number($("weeks").value);
+    const age = document.querySelector('input[name=age]:checked').value;
+    if (!(wage > 0) || !(hours >= 0) || !(weeks > 0)) {
+      $("result").innerHTML = '<p class="hint">時給・時間・週数を入れてください。</p>';
+      $("limits").innerHTML = "";
+      return;
+    }
+    const income = wage * hours * weeks;
+    const list = evaluateWalls(income, age);
+    $("result").innerHTML = `<p>年収の見込み <span class="big">${yen(income)}</span><br>月あたり 約${yen(income / 12)}（週${hours}時間×${weeks}週）</p><div id="walls"></div>`;
+    renderWalls($("walls"), list);
+
+    $("limits").innerHTML = `<table><tr><th>壁</th><th>週あたり</th><th>月あたり</th></tr>${list
+      .map((w) => {
+        // 社会保険は「未満」なので1円引く。住民税は幅の下限で計算
+        const cap = w.amount - (w.title.includes("社会保険") ? 1 : 0);
+        const perWeek = cap / wage / weeks;
+        const perMonth = (perWeek * weeks) / 12;
+        return `<tr><td>${w.label}<br><span class="hint">${w.title}</span></td><td>${perWeek.toFixed(1)}時間</td><td>${perMonth.toFixed(1)}時間</td></tr>`;
+      })
+      .join("")}</table>`;
+  }
+  ["wage", "hours", "weeks"].forEach((id) => $(id).addEventListener("input", update));
+  document.querySelectorAll("input[name=age]").forEach((r) => r.addEventListener("change", update));
+  update();
+</script>
+</body>
+</html>

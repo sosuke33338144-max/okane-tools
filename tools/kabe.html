@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【2026年版】学生バイトの年収の壁チェッカー｜扶養内でいくらまで稼げる？</title>
+<meta name="description" content="年収と年齢を入れるだけで、住民税・親の扶養・社会保険・所得税の「年収の壁」を超えるかを判定。2026年（令和8年）の178万円・136万円・150万円の壁に対応。">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-root="..">
+<main>
+  <h1>学生バイトの年収の壁チェッカー</h1>
+  <p class="lead">年収と年齢を入れるだけで、「扶養内でいくらまで稼げるか」が分かります。2026年（令和8年）の制度に対応。</p>
+
+  <div class="card">
+    <label for="income">今年のバイト代の合計（見込み）<span class="hint">　交通費を除いた額・税金が引かれる前の額</span></label>
+    <input type="number" id="income" inputmode="numeric" placeholder="例：1200000" min="0" step="10000">
+    <label>12月31日時点の年齢</label>
+    <div class="radio-row">
+      <label><input type="radio" name="age" value="u19">16〜18歳</label>
+      <label><input type="radio" name="age" value="19to22" checked>19〜22歳</label>
+      <label><input type="radio" name="age" value="23p">23歳以上</label>
+    </div>
+    <div class="result" id="result"></div>
+  </div>
+
+  <h2>2026年の「年収の壁」一覧（学生・給与収入のみ）</h2>
+  <div class="card">
+    <table>
+      <tr><th>年収</th><th>何が起きる？</th></tr>
+      <tr><td>約110万〜119万円</td><td>本人に住民税がかかり始める（自治体による）</td></tr>
+      <tr><td>136万円</td><td>親の扶養控除の基準（19〜22歳は特定親族特別控除に切り替わり）</td></tr>
+      <tr><td>130万円／150万円</td><td>親の社会保険の扶養から外れる（150万円は19〜22歳）</td></tr>
+      <tr><td>159万円</td><td>19〜22歳：親の控除が減り始める</td></tr>
+      <tr><td>178万円</td><td>本人に所得税がかかり始める</td></tr>
+      <tr><td>197万円</td><td>19〜22歳：親の控除がゼロになる</td></tr>
+    </table>
+  </div>
+
+  <h2>よくある質問</h2>
+  <div class="card">
+    <p><strong>Q. 103万円の壁はもうないの？</strong><br>2025年分から制度が変わり、2026年分では親の扶養の基準は136万円、本人の所得税は178万円からになりました。</p>
+    <p><strong>Q. 一番気をつけるべき壁は？</strong><br>社会保険の扶養（19〜22歳は150万円、それ以外は130万円）です。超えると自分で健康保険・年金に入る必要があり、手取りが大きく減ることがあります。</p>
+    <p><strong>Q. 交通費は含める？</strong><br>税金の計算では通勤手当（非課税分）は含めません。ただし社会保険の扶養の判定では交通費も含めることが多いので注意してください。</p>
+  </div>
+
+  <p class="note">※給与（バイト代）以外の収入がない人を前提とした目安です。親の税金への影響額は親の収入によって変わります。</p>
+</main>
+<script src="../js/rules.js"></script>
+<script src="../js/walls.js"></script>
+<script src="../js/layout.js"></script>
+<script>
+  const incomeEl = document.getElementById("income");
+  const resultEl = document.getElementById("result");
+  function update() {
+    const income = Number(incomeEl.value);
+    const age = document.querySelector('input[name=age]:checked').value;
+    if (!incomeEl.value || income < 0 || !Number.isFinite(income)) {
+      resultEl.innerHTML = '<p class="hint">年収を入れると判定が表示されます。</p>';
+      return;
+    }
+    const list = evaluateWalls(income, age);
+    const next = list.find((w) => w.status === "ok");
+    const crossed = list.filter((w) => w.status !== "ok").length;
+    let head = `<p>年収 <span class="big">${yen(income)}</span></p>`;
+    if (next) {
+      const limit = next.amount - (next.title.includes("社会保険") ? 1 : 0);
+      head += `<p>次の壁まで <strong>あと${yen(Math.max(0, limit - income))}</strong>（${next.label}：${next.title}）</p>`;
+    } else {
+      head += `<p>すべての壁を超えています。</p>`;
+    }
+    if (crossed === 0) head += `<p><span class="badge ok">セーフ</span>今の年収ならどの壁も超えていません。</p>`;
+    resultEl.innerHTML = head + '<div id="walls"></div>';
+    renderWalls(document.getElementById("walls"), list);
+  }
+  incomeEl.addEventListener("input", update);
+  document.querySelectorAll("input[name=age]").forEach((r) => r.addEventListener("change", update));
+  update();
+</script>
+</body>
+</html>

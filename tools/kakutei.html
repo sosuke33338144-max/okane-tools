@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【2026年版】副業の確定申告が必要か判定｜学生・バイト・会社員の20万円ルール</title>
+<meta name="description" content="バイトや会社の給料と副業の収入・経費を入れるだけで、確定申告と住民税の申告が必要かを判定。20万円ルールの誤解も解説。2026年（令和8年）分に対応。">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-root="..">
+<main>
+  <h1>副業の確定申告、必要？判定ツール</h1>
+  <p class="lead">フリマ・せどり・ライター・動画編集・アフィリエイトなどの副業をしている人向け。数字を入れるだけで、確定申告が必要かが分かります。</p>
+
+  <div class="card">
+    <label>バイトや会社の給料はありますか？</label>
+    <div class="radio-row">
+      <label><input type="radio" name="kyuyo" value="yes" checked>ある（年末調整を受ける）</label>
+      <label><input type="radio" name="kyuyo" value="no">ない（副業の収入だけ）</label>
+    </div>
+    <div id="kyuyoBox">
+      <label for="salary">給料の年収（税金が引かれる前）</label>
+      <input type="number" id="salary" inputmode="numeric" placeholder="例：1000000" min="0" step="10000">
+    </div>
+    <label for="sales">副業の売上（1年分）</label>
+    <input type="number" id="sales" inputmode="numeric" placeholder="例：300000" min="0" step="1000">
+    <label for="cost">副業の経費（1年分）<span class="hint">　仕事に使った道具・ソフト・通信費など</span></label>
+    <input type="number" id="cost" inputmode="numeric" placeholder="例：50000" min="0" step="1000">
+    <div class="result" id="result"></div>
+  </div>
+
+  <h2>よくある誤解</h2>
+  <div class="card">
+    <p><strong>「20万円以下なら何もしなくていい」は間違い</strong><br>20万円ルールで不要になるのは「所得税の確定申告」だけです。住民税の申告は、お住まいの市区町村に別途必要です。</p>
+    <p><strong>20万円は「売上」ではなく「所得」</strong><br>所得＝売上−経費です。売上30万円でも経費が15万円なら所得は15万円です。</p>
+    <p><strong>フリマで私物を売ったお金</strong><br>自分が使っていた服や本など、生活用品を売ったお金は原則として課税されません（1点30万円を超える貴金属などは別）。転売目的で仕入れた物は副業の売上になります。</p>
+  </div>
+
+  <p class="note">※一般的なケースの目安です。医療費控除やふるさと納税をする人、給料を2か所以上からもらっている人、年末調整を受けていない人は、条件が変わります。</p>
+</main>
+<script src="../js/rules.js"></script>
+<script src="../js/layout.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const R = window.RULES;
+  function kyuyoShotoku(salary) {
+    // 低〜中収入帯の目安。給与所得控除の最低額（74万円）のみ考慮
+    return Math.max(0, salary - R.kyuyoShotokuKojoMin);
+  }
+  function update() {
+    const hasKyuyo = document.querySelector("input[name=kyuyo]:checked").value === "yes";
+    $("kyuyoBox").style.display = hasKyuyo ? "" : "none";
+    const salary = hasKyuyo ? Number($("salary").value) || 0 : 0;
+    const sales = Number($("sales").value) || 0;
+    const cost = Number($("cost").value) || 0;
+    if (!$("sales").value) {
+      $("result").innerHTML = '<p class="hint">副業の売上を入れると判定が表示されます。</p>';
+      return;
+    }
+    const fukuShotoku = Math.max(0, sales - cost);
+    const total = kyuyoShotoku(salary) + fukuShotoku;
+    let verdict, cls, reason;
+    if (hasKyuyo) {
+      if (fukuShotoku <= R.fukugyo20) {
+        verdict = "所得税の確定申告は原則いりません"; cls = "ok";
+        reason = `副業の所得が${yen(fukuShotoku)}で、20万円以下だからです。ただし<strong>住民税の申告は必要</strong>です（所得が0円の場合を除く）。`;
+      } else if (total <= R.kisoKojoLow) {
+        verdict = "所得税はかからない見込みです"; cls = "warn";
+        reason = `副業の所得は20万円を超えていますが、給料と合わせた所得（約${yen(total)}）が基礎控除の${man(R.kisoKojoLow)}以下なので、所得税はかからない見込みです。給料から税金が引かれている場合は、確定申告すると戻ってくる可能性があります。住民税の申告は必要です。`;
+      } else {
+        verdict = "確定申告が必要です"; cls = "bad";
+        reason = `副業の所得が${yen(fukuShotoku)}で20万円を超えていて、合計の所得も約${yen(total)}あるためです。翌年2月16日〜3月15日ごろに確定申告をします。`;
+      }
+    } else {
+      if (fukuShotoku <= R.kisoKojoLow) {
+        verdict = "所得税の確定申告は原則いりません"; cls = "ok";
+        reason = `副業の所得が${yen(fukuShotoku)}で、基礎控除の${man(R.kisoKojoLow)}以下なので所得税はかからない見込みです。ただし所得がある場合は<strong>住民税の申告</strong>が必要になることがあります。報酬から源泉徴収（10.21%）されている場合は、確定申告で戻ってくる可能性があります。`;
+      } else {
+        verdict = "確定申告が必要です"; cls = "bad";
+        reason = `副業の所得が${yen(fukuShotoku)}で、基礎控除の${man(R.kisoKojoLow)}を超えているためです。`;
+      }
+    }
+    $("result").innerHTML = `
+      <p><span class="badge ${cls}">判定</span><span class="big" style="font-size:1.3rem">${verdict}</span></p>
+      <p>${reason}</p>
+      <table>
+        ${hasKyuyo ? `<tr><td>給料の所得（目安）</td><td>${yen(kyuyoShotoku(salary))}</td></tr>` : ""}
+        <tr><td>副業の所得（売上−経費）</td><td>${yen(fukuShotoku)}</td></tr>
+        <tr><td>合計の所得（目安）</td><td>${yen(total)}</td></tr>
+      </table>
+      ${hasKyuyo && fukuShotoku > 0 ? '<p class="hint">学生で親の扶養に入っている人は、副業の所得も扶養の判定（合計所得62万円以下など）に含まれます。「年収の壁チェッカー」も確認してください。</p>' : ""}`;
+  }
+  ["salary", "sales", "cost"].forEach((id) => $(id).addEventListener("input", update));
+  document.querySelectorAll("input[name=kyuyo]").forEach((r) => r.addEventListener("change", update));
+  update();
+</script>
+</body>
+</html>
